@@ -2,8 +2,8 @@ Origin: Nauchu AB Mont
 Label: Nauchu AB Mont
 Suite: preview
 Codename: preview
-Date: Mon, 30 Nov 2026 17:09:29 GMT
-Valid-Until: Mon, 14 Dec 2026 17:09:29 GMT
+Date: Mon, 07 Dec 2026 17:17:22 GMT
+Valid-Until: Mon, 21 Dec 2026 17:17:22 GMT
 Architectures: amd64 arm64
 Components: main
 Description: Mont CLI proprietary developer preview
