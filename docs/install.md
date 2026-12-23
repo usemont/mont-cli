@@ -1,10 +1,10 @@
 # Install Mont CLI
 
-Mont CLI creates projects from templates, edits them locally in your browser, and exports MP4s from the browser or CLI. No Rust toolchain, SDK, or source checkout is needed. The public npm entry point is `usemont`, currently **0.1.0-preview.17** on macOS; archive and Homebrew channels are independent.
+Mont CLI creates projects from templates, edits them locally in your browser, and exports MP4s from the browser or CLI. No Rust toolchain, SDK, or source checkout is needed. The public npm entry point is `usemont`: **0.1.0-preview.18** on the `preview` channel, while the default channel remains preview.17; archive and Homebrew channels are independent.
 
 Mont CLI is proprietary software from Nauchu AB. The release's `TERMS.txt` governs use; third-party licenses and notices accompany the binary.
 
-FFmpeg and ffprobe are separate dependencies for video/audio import and MP4 rendering. Homebrew and APT install them; npm/npx and manual archive users must install them separately. Intel macOS and Alpine/musl are not supported preview targets.
+On macOS, preview.18 and newer use native Apple media frameworks for import and H.264/AAC MP4 rendering. Older macOS CLI versions and Linux require separate FFmpeg and ffprobe tools. Homebrew and APT install those dependencies for their respective releases. Intel macOS and Alpine/musl are not supported preview targets.
 
 Releases that bundle `editor/` can launch the existing Flutter web editor with
 `mont edit`, without installing Flutter or checking out source. Keep `editor/`
@@ -62,41 +62,40 @@ Never remove quarantine attributes, disable Gatekeeper, or bypass a security war
 
 ### npm / npx
 
-`usemont@0.1.0-preview.17` supports Apple Silicon, macOS 14+, and Node.js 22+.
+`usemont@0.1.0-preview.18` supports Apple Silicon, macOS 14+, and Node.js 22+.
 Fresh native registry acceptance passed with Node 22.14.0/npm 10.9.2 and
-Node 24.7.0/npm 11.5.1, including codec-free `morph-text` preview.
+Node 24.7.0/npm 11.5.1, including media import and MP4 rendering with FFmpeg/ffprobe unavailable to the CLI.
 Windows, Linux and Intel macOS npm payloads are not published.
-No Homebrew CLI installation is required.
+Starting with preview.18, macOS media import and H.264/AAC MP4 rendering use AVFoundation, VideoToolbox and AudioToolbox:
 
 ```sh
-npx usemont templates preview morph-text
-# Exact version for reproducible CI:
-npx --yes usemont@0.1.0-preview.17 templates preview morph-text
+npx --yes usemont@0.1.0-preview.18 templates preview morph-text
 ```
 
 Keep optional dependencies enabled: npm selects the exact native payload.
 No lifecycle scripts or install-time binary download hooks are needed. Version,
-help, project creation, the editor and companion commands work without FFmpeg;
-media import/rendering require separately installed FFmpeg/ffprobe and a supported
-native GPU backend. For example, install the codecs with `brew install ffmpeg`.
+help, project creation, the editor and companion commands work without FFmpeg.
+The older preview.17 media path requires separately installed FFmpeg/ffprobe
+(`brew install ffmpeg`); preview.18 uses native Apple media frameworks.
+Rendering requires a supported native GPU backend.
 
 For a global installation without replacing Homebrew's executable:
 
 ```sh
-npm install --global --prefix "$HOME/.local/mont-npm" --ignore-scripts usemont@0.1.0-preview.17
+npm install --global --prefix "$HOME/.local/mont-npm" --ignore-scripts usemont@0.1.0-preview.18
 "$HOME/.local/mont-npm/bin/mont" --version
 ```
 
 For an exact project dependency, commit both `package.json` and its lockfile:
 
 ```sh
-npm install --save-dev --save-exact --ignore-scripts usemont@0.1.0-preview.17
+npm install --save-dev --save-exact --ignore-scripts usemont@0.1.0-preview.18
 npm exec --offline -- mont --version
 ```
 
 The default (`latest`) channel currently selects `0.1.0-preview.17`, as
 explicitly authorized for this initial release. It is a preview, not an accepted
-stable release. The `preview` tag also selects `0.1.0-preview.17`:
+stable release. The `preview` tag selects `0.1.0-preview.18`:
 `npx --yes usemont@preview templates preview morph-text`.
 Exact project dependencies and lockfiles remain pinned.
 
@@ -116,7 +115,7 @@ installer's `mont` link or use `--force`.
 
 ## Linux
 
-Linux remains on preview.8; local template creation and browser editing require macOS preview.10.
+Linux preview.8 supports local video/audio import, native edits, MP4 rendering and portable projects. It does not include `templates create`, `edit` or `mcp`. The live catalog moved to TSX-only entries after this release, so named template and workflow commands can report `invalidTemplate`. Use local files on this release. The [Mont plugin and skills](https://github.com/usemont/skills) include a Linux motion example and recording recipes.
 
 ### Signed APT preview channel
 
@@ -152,6 +151,18 @@ sudo apt-get update
 sudo apt-get install mont
 mont --version
 ```
+
+For a first render, use the bundled local example in a fresh directory:
+
+```sh
+out=$(mktemp -d "$PWD/mont-demo.XXXXXX")
+mont --json -C "$out" workflows run /usr/share/mont/example/video-workflow.mont.json
+mont --json -C "$out/source-project" validate
+```
+
+Expect `result.status` to be `succeeded`, `result.valid` to be true and a silent six-second `source.mp4` in the new directory. Manual archive users should substitute the absolute path to the verified package's `example/video-workflow.mont.json`.
+
+Use the native `source-project/` for this example. Linux preview.8 can reorder B-frames when importing compressed video, including the example's reimported variants. Check [input compatibility](https://github.com/usemont/skills/blob/main/skills/mont/SKILL.md#check-compressed-inputs-before-import) and use a separate working copy without B-frames when needed.
 
 Updates use the same signed channel; no reinstall or source checkout:
 
@@ -193,9 +204,9 @@ are not supported. Native Windows and Linux npm acceptance remains a release gat
 Install optional dependencies: they contain the matching native payload.
 Installation uses no lifecycle scripts or binary downloads outside npm.
 
-Version/help, project creation, and the editor do not require FFmpeg. Media
-commands currently require external `ffmpeg` and `ffprobe`; npm neither bundles
-nor installs codecs, GPU drivers, or hardware-acceleration support.
+macOS preview.18 and newer use native Apple media frameworks for media import
+and H.264/AAC MP4 rendering. The older preview.17 and Linux require external
+`ffmpeg` and `ffprobe`; npm does not install codecs or GPU drivers.
 Future Linux npm payloads also need the OpenSSL 3 and C++ runtimes. Rendering
 requires a Vulkan loader and driver; Mesa's software driver supports CPU-only
 machines. Unlike APT, npm does not resolve these OS dependencies.
@@ -203,15 +214,15 @@ machines. Unlike APT, npm does not resolve these OS dependencies.
 | Installation | Version selection / update |
 | --- | --- |
 | One-off npx | `npx usemont templates preview morph-text` uses the default channel; use an exact version for reproducibility. |
-| Global npm | `npm install -g --prefix "$HOME/.local/mont-npm" usemont@0.1.0-preview.17` selects that version for the global installation. |
+| Global npm | `npm install -g --prefix "$HOME/.local/mont-npm" usemont@0.1.0-preview.18` selects that version for the global installation. |
 | Project dependency | Update the explicit dependency and commit its lockfile; use `npm ci` in CI. |
 
-Normal prerelease promotion uses `preview`; stable promotion uses `latest`. This initial `usemont` publication has an owner-authorized default-channel exception: both `latest` and `preview` select preview.17 without claiming stable acceptance. Bare `npx usemont` can use a project-local dependency; it is not a guarantee of the newest release. Do not clear npm's cache as an update procedure. npm does not install Mont's external FFmpeg/ffprobe dependency.
+Normal prerelease promotion uses `preview`; stable promotion uses `latest`. The initial `usemont` publication has an owner-authorized default-channel exception: `latest` still selects preview.17 without claiming stable acceptance; `preview` selects preview.18. Bare `npx usemont` can use a project-local dependency; it is not a guarantee of the newest release. Do not clear npm's cache as an update procedure.
 
 Installations remain independent. Plain `mont` follows shell command resolution; inspect `type -a mont` on POSIX or `Get-Command mont -All` in PowerShell, then run `mont --version`. The npm launcher selects its own exact-version platform payload, never another `mont` on `PATH`; a missing payload is an error, not a fallback.
 If global npm and Homebrew share a `bin` directory, do not use npm `--force` to
 replace Homebrew's `mont` link. Use npx or a separate npm prefix instead.
 
-Updating one installation must not uninstall or overwrite another installer's package. The existing optional `mont mcp install` integration is separate: it refreshes the shared, stable user-owned MCP launcher; manual archive and APT users run it explicitly after an upgrade. Homebrew's post-install step provisions it automatically. An npm upgrade alone does not refresh it.
+Updating one installation must not uninstall or overwrite another installer's package. On versions that list `mcp` in `mont --help`, `mont mcp install` refreshes the shared, stable user-owned MCP launcher. Homebrew's post-install step provisions it automatically. An npm upgrade alone does not refresh it. The CLI-based skills do not require MCP.
 
 An npm/npx rollback selects a previously published exact version. Homebrew rollback requires an available versioned formula or a verified older archive; there is no promised generic downgrade command. Moving a channel tag does not update pinned versions or running processes, and binary rollback does not guarantee an older binary can open a newer project format.
