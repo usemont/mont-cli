@@ -14,32 +14,51 @@ Create editable native video projects and render MP4s from reusable workflows wi
 
 Native Mont renders · editable projects + MP4 output · landscape, portrait, and square templates.
 
-## Try a template
+## Use Mont with an agent
+
+Install the native CLI for your platform, then add [Mont's seven skills](https://github.com/usemont/skills) with `npx skills add usemont/skills` or the Codex plugin:
+
+```sh
+codex plugin marketplace add usemont/skills
+codex plugin add mont@mont
+```
+
+The plugin uses `mont` on your PATH. Check `mont --version` and `mont --help` in the same shell as the agent.
+
+## Linux: render a local project
+
+Install the [signed Debian 12 preview](docs/install.md#linux) on amd64 or arm64. From a writable directory:
+
+```sh
+out=$(mktemp -d "$PWD/mont-demo.XXXXXX")
+mont --json -C "$out" workflows run /usr/share/mont/example/video-workflow.mont.json
+mont --json -C "$out/source-project" validate
+```
+
+Open `source.mp4` under `$out`. Expect a six-second animation and keep `source-project/` for edits. Use this native result: preview.8 can reorder B-frames on video import, including in the example's reimported variants. See [import guidance](https://github.com/usemont/skills/blob/main/skills/mont/SKILL.md#check-compressed-inputs-before-import) and the [Linux motion example](https://github.com/usemont/skills/blob/main/skills/mont-motion-design/SKILL.md#linux-preview8-direct-native-tsx-without-the-live-catalog).
+
+## macOS: try a template
 
 **macOS 14+ · Apple Silicon · Node.js 22+**
 
 ```sh
-npx usemont templates preview morph-text
-# Reproducible CI:
-npx --yes usemont@0.1.0-preview.17 templates preview morph-text
+npx --yes usemont@0.1.0-preview.18 templates preview morph-text
 ```
 
-No Homebrew CLI install is required. Preview and the bundled editor need no
-FFmpeg; media import/rendering still need external FFmpeg/ffprobe.
+Media import and H.264/AAC MP4 rendering use macOS media frameworks.
 Keep npm optional dependencies enabled.
 
-The default npm channel currently selects `0.1.0-preview.17`, a preview release,
-not a stable release. Pin an exact version for reproducible CI.
+`npx usemont@preview` selects preview.18. Pin an exact version for reproducible CI.
+The default npm channel still selects the older `0.1.0-preview.17` preview.
 
 Alternatively, `brew install usemont/tap/usemont` installs the native `mont`
 executable. npm and Homebrew update independently. Existing `@usemont/cli`
 installs require explicit package-name migration; project lockfiles stay pinned.
 
-**Linux:** [signed APT preview](https://github.com/usemont/mont-cli/blob/main/docs/install.md#linux); TSX-only templates require the macOS release for now.
 [More templates](https://github.com/usemont/workflows#readme) · [Installation and updates](https://github.com/usemont/mont-cli/blob/main/docs/install.md).
 Windows is not available.
 
-## Edit locally
+## Edit locally on macOS
 
 ```sh
 mont templates create stretch-row-repeater ./my-video
@@ -51,7 +70,7 @@ mont -C ./my-video render --output ./my-video.mp4
 The bundled web editor saves scene inputs back to TSX and project edits to the
 local workspace. Keep the command running while editing.
 
-## Optional account
+## Optional account on macOS
 
 ```sh
 mont auth login
@@ -65,6 +84,8 @@ need no account; credentials stay in the operating system's credential store.
 Output is readable by default. Add `--json` for agents, scripts, or `jq`.
 
 ## Published workflows and local runs
+
+Named catalog commands below require a current macOS CLI. On Linux preview.8, run a local workflow file instead; local history commands still work.
 
 ```sh
 mont workflows list
