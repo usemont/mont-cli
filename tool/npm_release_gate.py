@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 import npm_publish
+import release
 
 
 CLIENTS = {("v22.14.0", "10.9.2"), ("v24.7.0", "11.5.1")}
@@ -158,7 +159,7 @@ def main():
         result = {"verify": verify, "protection": protection, "export": export,
                   "evidence-digest": evidence_digest}[command](**args)
         print(json.dumps(result, indent=2, sort_keys=True))
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, release.ReleaseError, subprocess.SubprocessError) as error:
         parser.exit(1, f"npm-release-gate: {error}\n")
 
 

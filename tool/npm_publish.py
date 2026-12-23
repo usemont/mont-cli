@@ -124,6 +124,10 @@ def package_set(output):
             declared = manifest.get("files")
             require(isinstance(declared, dict) and set(contents) == set(declared) | {"package.json", "release.json"},
                     "native package files differ from verified release manifest")
+            if operating_system == "linux":
+                # A previously packed public set cannot claim the private staging exemption.
+                require(manifest.get("distribution") == "public", "public Linux release manifest required")
+                release.require_linux_codec_clearance(manifest)
             for name, digest in declared.items():
                 require(name in contents and hashlib.sha256(contents[name].read_bytes()).hexdigest() == digest,
                         "native payload content has been tampered with")

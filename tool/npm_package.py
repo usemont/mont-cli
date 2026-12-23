@@ -50,6 +50,8 @@ def prepare(archives, output, approved_terms_sha256=None, *, internal=False):
             raise ValueError("npm distribution requires the complete bundled editor")
         if approved_terms_sha256 is not None and manifest["termsSha256"] != approved_terms_sha256:
             raise ValueError("Packaged terms do not match the independently approved SHA256")
+        if not internal:
+            release.require_linux_codec_clearance(manifest)
         candidates[target] = (archive, manifest)
     if not candidates:
         raise ValueError("At least one native archive is required")

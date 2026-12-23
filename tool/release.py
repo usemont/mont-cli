@@ -8,6 +8,7 @@ with independently pinned platform trust. Verification never executes unsigned p
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime, timezone
 import gzip
 import hashlib
 import html
@@ -43,7 +44,10 @@ RUST = "+1.91.0"
 # External command names are not linked implementations. Keep the broader Cargo/
 # SBOM denylist separate from implementation symbols/banners in the executable.
 MEDIA_IMPLEMENTATION = re.compile(rb"ffmpeg(?:_version| version|\.c\b)|libav(?:codec|format|util|device|filter|resample)\b|avcodec|avformat|avutil|swscale|swresample|gst[-_]libav|gstreamer|openh264|x264_encoder|x265_encoder", re.I)
-FORBIDDEN = re.compile(rb"ffmpeg|ffprobe|libav\b|" + MEDIA_IMPLEMENTATION.pattern, re.I)
+FORBIDDEN = re.compile(rb"ffmpeg|ffprobe|libav\b|x26[45]|fdk[-_]?aac|" + MEDIA_IMPLEMENTATION.pattern, re.I)
+# Independently reviewed scope digest -> public-safe H.264/AAC decision IDs and UTC expiry.
+# Never populate from candidate metadata, signing credentials or environment variables.
+LINUX_CODEC_APPROVALS: dict[str, dict[str, str]] = {}
 RUNTIME_EXECUTABLES = ["ffmpeg", "ffprobe"]
 PAYLOAD = {"bin/mont", "bin/mont-mcp", "README.md", "example/workflow.mont.json", "example/video-workflow.mont.json", "example/vertical.inputs.json", "SBOM.json", "MCP-SBOM.json", "THIRD_PARTY_NOTICES.txt", "TERMS.txt"}
 EDITOR_REQUIRED = {
@@ -94,6 +98,30 @@ def digest(path):
 
 def encode(value):
     return (json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
+
+
+def linux_codec_scope(manifest):
+    """Bind the external-codec review to the entire payload, not a mutable version tag."""
+    scope = {"profile": "external-ffmpeg-h264-aac-v1", "target": manifest["target"],
+             "version": manifest["version"], "files": manifest["files"]}
+    return hashlib.sha256(encode(scope)).hexdigest()
+
+
+def require_linux_codec_clearance(manifest):
+    """Distribution policy, separate from verification of historical signatures."""
+    if not manifest["target"].endswith("-linux-gnu") or manifest["distribution"] == "internal-only":
+        return
+    scope = linux_codec_scope(manifest)
+    review = LINUX_CODEC_APPROVALS.get(scope)
+    message = f"Linux codec clearance required for H.264 and AAC: {manifest['target']} {manifest['version']} scope={scope}"
+    require(isinstance(review, dict) and set(review) == {"h264", "aac", "validThrough"}
+            and all(isinstance(value, str) and value.strip() for value in review.values()), message)
+    try:
+        expiry = date.fromisoformat(review["validThrough"])
+    except ValueError:
+        raise ReleaseError(message) from None
+    require(expiry.isoformat() == review["validThrough"] and expiry >= datetime.now(timezone.utc).date(), message)
+    require(manifest.get("runtimeExecutables") == ["ffmpeg", "ffprobe"], "Linux codecs must remain external")
 
 
 def read_json(path):
@@ -156,6 +184,8 @@ def validate_payload_paths(files, target):
     for name in extra:
         path = safe_path(name)
         require(name.startswith("editor/") or name in source_paths, "unexpected release file")
+        if target.endswith("-linux-gnu") and name.startswith("editor/"):
+            require(not FORBIDDEN.search(name.encode()), f"forbidden media dependency in Linux editor: {name}")
         require(not ({"fixtures", "test_fixtures"} & set(path.parts)) and name not in {
             "editor/assets/packages/mont_sdk/assets/editor-runtime-first-slice-project.json",
             "editor/assets/packages/mont_sdk/assets/scrub_scheduler_traces.json",
@@ -163,6 +193,17 @@ def validate_payload_paths(files, target):
     editor_paths = extra - source_paths
     if editor_paths:
         require({"editor/" + name for name in EDITOR_REQUIRED | EDITOR_SBOMS} <= editor_paths, "incomplete runnable editor assets")
+
+
+def _check_payload_file(path, root, target):
+    data = path.read_bytes()
+    name = path.relative_to(root)
+    require(not PRIVATE_PATH.search(data), f"private path in release payload: {name}")
+    if target.endswith("-linux-gnu") and name.parts[0] == "editor":
+        # Web assets must not become a second path for native helpers or codec WASM.
+        require(not data.startswith((b"\x7fELF", b"!<arch>\n")), f"native binary in Linux editor: {name}")
+        if data.startswith(b"\0asm"):
+            require(not MEDIA_IMPLEMENTATION.search(data), f"forbidden media implementation in Linux editor: {name}")
 
 
 def editor_files(directory):
@@ -780,12 +821,8 @@ def _package(args):
         verify_bundled_sources(root, components, payload_hashes(root))
         for path in root.rglob("*"):
             if path.is_file():
-                data = path.read_bytes()
-                require(not PRIVATE_PATH.search(data), f"private filesystem path in release payload: {path.relative_to(root)}")
-                if path not in packaged_executables:
-                    # Notices can discuss other implementations; only executable and
-                    # resolved dependency names decide the forbidden-library gate.
-                    require(not path.is_symlink(), "symlink in release payload")
+                require(not path.is_symlink(), "symlink in release payload")
+                _check_payload_file(path, root, target)
         signing_info = {"state": "unsigned", "adHoc": target == TARGET}
         if public and openpgp:
             signing_info = {"state": "openpgp-signed", "fingerprint": signing_key}
@@ -807,6 +844,7 @@ def _package(args):
         validate_payload_paths(files, target)
         manifest = {"schemaVersion": 1, "version": version, "runtimeVersion": version, "target": target, "root": root_name, "archive": archive_name, "sourceCommit": source_commit, "sourceDirty": source_dirty, "binarySha256": files[binary_name], "distribution": "public" if public else "internal-only", "signing": signing_info, "termsSha256": files["TERMS.txt"], "systemLibraries": libraries, "runtimeExecutables": RUNTIME_EXECUTABLES, "unreviewedLicenses": unresolved, "files": files}
         manifest.update(launcherVersion=launcher_version, launcherSha256=files[launcher_name], launcherSystemLibraries=launcher_libraries)
+        require_linux_codec_clearance(manifest)
         # The notarized submission includes the same immutable payload as the tar.
         if public and target == TARGET:
             submission = stage / "notarization.zip"
@@ -1003,7 +1041,8 @@ def verify(args):
                 if selected:
                     require([p.get("value") for p in component.get("properties", []) if p.get("name") == "mont:selected-license"] == [selected], "missing/incorrect selected SBOM license")
         for path in root.rglob("*"):
-            require(not path.is_file() or not PRIVATE_PATH.search(path.read_bytes()), f"private path in release payload: {path.relative_to(root)}")
+            if path.is_file():
+                _check_payload_file(path, root, target)
         if public and not portable:
             check_binary(binary, target=target, execute=True, version=manifest["version"])
             check_binary(launcher, target=target, execute=True, version=manifest["launcherVersion"], program="mont-mcp")
@@ -1054,6 +1093,7 @@ def package_debian(args):
         temp = Path(temp)
         verified = verify(argparse.Namespace(archive=args.archive, require_signed=False, extract=temp / "verified"))
         manifest = verified["manifest"]
+        require_linux_codec_clearance(manifest)
         architecture, version, control = debian_control(manifest, args.revision)
         require(run(["dpkg", "--print-architecture"]).strip() == architecture, "Debian host architecture differs from candidate")
         stage = temp / "package"
