@@ -5,8 +5,8 @@ Origin: Nauchu AB Mont
 Label: Nauchu AB Mont
 Suite: preview
 Codename: preview
-Date: Mon, 21 Dec 2026 13:17:00 GMT
-Valid-Until: Mon, 04 Jan 2027 13:17:00 GMT
+Date: Mon, 28 Dec 2026 14:35:29 GMT
+Valid-Until: Mon, 11 Jan 2027 14:35:29 GMT
 Architectures: amd64 arm64
 Components: main
 Description: Mont CLI proprietary developer preview
@@ -17,8 +17,8 @@ SHA256:
  f8c2730810f88d7a899ecf4962faaa2092d3705e10892408c07acf5fecc71704             1269 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQQLaKgPWs2Q9jH4vqlh5vWwYd5RiQUCaykmzAAKCRBh5vWwYd5R
-iYxqAP9i4GYGCXcee9ldcO2Hq5CM/rxeUJPdQ0RMrHFXoAmP9gEAhklotENgpzil
-kXHE2dyP5F03YhiONTCoPPCX93Hl5AA=
-=pUyR
+iHUEARYIAB0WIQQLaKgPWs2Q9jH4vqlh5vWwYd5RiQUCazJzsQAKCRBh5vWwYd5R
+iRMqAQCBsKiYiGzqMAzJrKcElthOWc5ZeGlyJ3/UhUEJoyTqXQEA0xHJRiSzhql/
+LanLRcZqxY62H6nonRJczzlwwYAoJAg=
+=r0yc
 -----END PGP SIGNATURE-----
