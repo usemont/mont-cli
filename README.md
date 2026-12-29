@@ -16,7 +16,13 @@ Native Mont renders · editable projects + MP4 output · landscape, portrait, an
 
 ## Use Mont with an agent
 
-Install the native CLI for your platform, then add [Mont's seven skills](https://github.com/usemont/skills) with `npx skills add usemont/skills` or the Codex plugin:
+Install the native CLI for your platform. From your project root, copy [Mont's seven skills](https://github.com/usemont/skills) for Codex without prompts:
+
+```sh
+npx --yes skills add usemont/skills --agent codex --skill '*' --copy --yes
+```
+
+Or install the Codex plugin:
 
 ```sh
 codex plugin marketplace add usemont/skills
